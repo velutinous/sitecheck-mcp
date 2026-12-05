@@ -1,0 +1,16 @@
+{
+  "name": "sitecheck-mcp",
+  "version": "1.0.0",
+  "description": "An MCP server that lets Claude and other AI assistants scan websites for security risks and check builds before launch.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "sitecheck-mcp": "bin/sitecheck-mcp.js" },
+  "files": ["bin", "lib"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "repository": "github:velutinous/sitecheck-mcp",
+  "dependencies": {
+    "shipcheck": "github:velutinous/shipcheck",
+    "siterisk": "github:velutinous/siterisk"
+  }
+}
