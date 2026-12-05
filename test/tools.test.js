@@ -36,6 +36,63 @@ test("scan_website returns a readable summary and matching data", async () => {
   assert.deepEqual(validate(tool.outputSchema, data), [], "the data matches the declared output schema");
 });
 
+test("scan_website reports whether the domain's email can be forged", async () => {
+  const withEmail = (email) => async (url) => ({ ...(await fakeScan(url)), email });
+  const run = async (email) => (await tools({ scan: withEmail(email) }).scan_website.run({ url: "example.test" }, { signal: signal() }));
+
+  const exposed = await run({ domain: "example.test", mx: true, spf: null, dmarc: null });
+  assert.equal(exposed.data.email.state, "exposed");
+  assert.match(exposed.text, /\n\nEmail: Anyone can send email that appears to come from example\.test\./);
+
+  const safe = await run({ domain: "example.test", mx: true, spf: { records: 1, all: "-" }, dmarc: { policy: "reject" } });
+  assert.equal(safe.data.email.state, "protected");
+
+  const unknown = await run(null);
+  assert.equal(unknown.data.email.state, "unknown");
+  assert.match(unknown.text, /could not be checked/);
+
+  const old = await tools().scan_website.run({ url: "example.test" }, { signal: signal() });
+  assert.equal(old.data.email, undefined, "a scanner without the email check is not reported as a failed lookup");
+  assert.doesNotMatch(old.text, /Email:/);
+  for (const { data } of [exposed, safe, unknown, old]) assert.deepEqual(validate(tools().scan_website.outputSchema, data), []);
+});
+
+test("scan_website can hand back ready-to-paste settings for the site's host", async () => {
+  const findings = [
+    { id: "no-hsts", severity: "medium", title: "No HSTS", fix: "Add it." },
+    { id: "no-csp", severity: "medium", title: "No CSP", fix: "Add it." },
+    { id: "cookie-not-secure", severity: "low", title: "Cookie", fix: "Add Secure." },
+  ];
+  const scan = async (url) => ({ url, status: 200, grade: "C", points: 70, findings });
+  const tool = tools({ scan }).scan_website;
+
+  const { text, data } = await tool.run({ url: "example.test", fix_for: "nginx" }, { signal: signal() });
+  assert.deepEqual(data.fix, {
+    host: "nginx",
+    settings: 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;\nadd_header Content-Security-Policy-Report-Only "default-src \'self\'" always;',
+    findings_fixed: 1,
+    policy_is_report_only: true,
+    needs_manual_work: 1,
+  });
+  assert.match(text, /Settings for nginx, which fix 1 of the findings:/);
+  assert.match(text, /report-only mode/);
+  assert.match(text, /1 finding needs a change that a settings file cannot make\./);
+  assert.deepEqual(validate(tool.outputSchema, data), []);
+
+  const pages = await tool.run({ url: "example.test", fix_for: "pages" }, { signal: signal() });
+  assert.match(pages.data.fix.settings, /^\/\*\n  Strict-Transport-Security: /);
+
+  const none = await tool.run({ url: "example.test" }, { signal: signal() });
+  assert.equal(none.data.fix, undefined, "no settings unless asked");
+
+  const clean = await tools({ scan: async (url) => ({ url, status: 200, grade: "A", points: 100, findings: [] }) }).scan_website.run({ url: "example.test", fix_for: "apache" }, { signal: signal() });
+  assert.equal(clean.data.fix.settings, "");
+  assert.match(clean.text, /No header settings need adding for Apache/);
+
+  assert.deepEqual(validate(tool.inputSchema, { url: "example.test", fix_for: "vercel" }), []);
+  assert.notDeepEqual(validate(tool.inputSchema, { url: "example.test", fix_for: "iis" }), [], "an unknown host is rejected before the tool runs");
+});
+
 test("scan_website refuses internal targets, odd schemes and credentials", async () => {
   const { scan_website: tool } = tools();
   const refused = (url, pattern) => assert.rejects(tool.run({ url }, { signal: signal() }), (e) => e instanceof ToolError && pattern.test(e.message), url);

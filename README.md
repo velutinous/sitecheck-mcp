@@ -53,7 +53,7 @@ Needs Node 20 or later.
 
 | Tool | What it does | Powered by |
 |---|---|---|
-| `scan_website` | Visits a public site once and grades its security setup from A to F: HTTPS and certificate, security headers, cookie flags, risky page content. Every finding comes with the exact fix. | [siterisk](https://github.com/velutinous/siterisk) |
+| `scan_website` | Visits a public site once and grades its security setup from A to F: HTTPS and certificate, security headers, cookie flags, risky page content, and whether email from the domain can be forged. Every finding comes with the exact fix. Ask for a host (`fix_for`: Cloudflare Pages or Netlify, Vercel, nginx, Apache) and it also returns the settings that fix the header findings, ready to paste. | [siterisk](https://github.com/velutinous/siterisk) |
 | `check_build_folder` | Reads a build folder and reports broken links, secret keys about to be published, missing search and accessibility basics, placeholder text and oversized files. Gives a ready or not ready verdict. | [shipcheck](https://github.com/velutinous/shipcheck) |
 
 Both return a plain-English summary for the assistant and the same result as structured data with a declared schema.
